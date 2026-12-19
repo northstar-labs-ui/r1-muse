@@ -119,10 +119,15 @@ $('begin').onclick = () => page('install', true);
 
 function show(step) {
   state.step = step;
+  $('muse-only').disabled = !navigator.usb || step !== 'connect' || state.demo;
   const index = ['connect', 'check', 'run', 'muse', 'done'].indexOf(step);
   const focused = document.activeElement.closest('[data-install-step]');
   for (const panel of $('stage').querySelectorAll('[data-install-step]')) panel.hidden = panel.dataset.installStep !== step;
+  const appOnly = !state.systemInstalled && (step === 'muse' || step === 'done');
+  $('steps').classList.toggle('muse-only-steps', appOnly);
   for (const [i, item] of Array.from($('steps').children).entries()) {
+    item.hidden = appOnly && i < 3;
+    item.querySelector('b').textContent = i + 1 - (appOnly ? 3 : 0);
     item.className = i < index ? 'past' : i === index ? 'now' : '';
     if (i === index) item.setAttribute('aria-current', 'step');
     else item.removeAttribute('aria-current');
@@ -155,7 +160,7 @@ const pretend = { product: 'k65v1_64_bsp', unlocked: 'yes', 'current-slot': 'a',
 const getvar = name => state.demo ? pretend[name] : state.link.getvar(name);
 
 function simulate(on) {
-  if (state.step === 'run') return;
+  if (state.step === 'run' || state.step === 'muse') return;
   state.demo = on; $('demo-switch').checked = on;
   $('mode').textContent = on ? 'CipherOS 6 · Demo' : 'CipherOS 6';
   if (on) { log('INFO', 'Demo mode on: no device is touched.'); page('install', true); connected(); }
@@ -220,6 +225,31 @@ $('catch').onclick = async () => {
   }
 };
 
+$('muse-only').onclick = async () => {
+  if (catching || !$('on-android').hidden || $('connect').disabled) {
+    page('install', true);
+    return;
+  }
+  const note = $('muse-only-note');
+  note.textContent = '';
+  $('muse-only').disabled = $('connect').disabled = $('catch').disabled = true;
+  try {
+    const adb = await Adb.request();
+    const setup = muse(adb);
+    page('install', true);
+    await setup;
+  } catch (error) {
+    note.textContent = error.name === 'NotFoundError'
+      ? 'No device selected. Wait for the CipherOS home screen and check USB debugging, then try again.'
+      : blocked(error);
+  } finally {
+    if (state.step === 'connect') {
+      $('muse-only').disabled = $('connect').disabled = false;
+      $('catch').disabled = !navigator.serial;
+    }
+  }
+};
+
 $('connect').onclick = async () => {
   try {
     // The R1 may be in fastboot or running Android. Either is offered, and the page says which it found.
@@ -241,7 +271,7 @@ $('connect').onclick = async () => {
       $('again-hint').hidden = true;
       await adb.bootloader(); await reconnect('no'); await connected();
     };
-    $('muse-now').onclick = async () => { $('on-android').hidden = true; await adb.close(); muse(); };
+    $('muse-now').onclick = () => { $('on-android').hidden = true; return muse(adb); };
   } catch (error) { if (error.name === 'NotFoundError') return; log('ERR', error.message); $('connect-note').textContent = blocked(error); }
 };
 
@@ -342,7 +372,7 @@ async function checkPatches() {
   const options = selectedPatches();
   if (!options.length) {
     state.patchPreparation = null;
-    return result(true, 'all patches disabled in Settings');
+    return result(true, 'all patches disabled');
   }
   if (state.demo) return result(true, 'simulated');
   if (!state.files) return result(null, 'waiting for the archive');
@@ -362,7 +392,9 @@ async function checkPatches() {
     if (state.patchPreparation === preparation) result(true, [...images.keys()].join(' and ') + ' verified');
   } catch (error) {
     if (state.patchPreparation === preparation) {
-      result(false, error.message);
+      result(false, error.message === 'Failed to fetch'
+        ? 'Check your computer’s free disk space, then click Re-run and select the ZIP again.'
+        : error.message);
       log('ERR', error.message);
     }
   }
@@ -544,10 +576,10 @@ function finish(auto) {
   show('done');
 }
 
-async function muse() {
+async function muse(adb = null) {
   show('muse');
   let skipped = false;
-  $('m-skip').onclick = () => { skipped = true; finish(false); };
+  $('m-skip').onclick = () => { skipped = true; adb?.close(); finish(false); };
   pill('busy', 'Setting up Muse', 'Setting up Muse');
   const say = word => face({ left: 'MUSE', right: 'ADB', big: '…', word, foot: 'KEEP IT PLUGGED IN', look: 'busy' });
   try {
@@ -560,11 +592,15 @@ async function muse() {
       pill('busy', 'Waiting for Android to start');
     } else say('Waiting for Android');
     row('m-link', 'now', 'waiting for the R1 to start');
-    const adb = await android();
+    adb ??= await android();
     if (skipped) return adb.close();
-    while (await adb.shell('getprop sys.boot_completed') !== '1') await wait(2000);
+    while (!skipped && await adb.shell('getprop sys.boot_completed') !== '1') await wait(2000);
+    if (skipped) return;
     const screen = await adb.shell('wm size');
     if (!screen.includes('480x640')) throw new Error('That device is not an R1 (its screen is ' + screen + '). Nothing was installed.');
+    if (skipped) return adb.close();
+    $('unit-state').textContent = 'ONLINE'; $('unit-state').className = 'on';
+    $('unit').textContent = 'Android · Setting up Muse';
     row('m-link', 'ok', 'Android ' + await adb.shell('getprop ro.build.version.release'));
     log('OK', 'R1 reached over adb.');
     if (state.keyMapsInstalled) {
@@ -590,6 +626,7 @@ async function muse() {
       apk = await new Promise(done => { $('m-apk-in').onchange = event => event.target.files[0] && done(event.target.files[0]); });
       $('m-apk').hidden = true;
     }
+    if (skipped) return adb.close();
     await adb.install(apk, part => row('m-app', 'now', Math.round(part * 100) + '% sent'));
     row('m-app', 'now', 'granting permissions');
     for (const grant of GRANTS) await adb.shell(`pm grant ${PKG} android.permission.${grant}`);
@@ -601,7 +638,7 @@ async function muse() {
     await adb.shell(`cmd notification allow_listener ${PKG}/${PKG}.MusicListener`);
     await adb.shell(`cmd package set-home-activity ${PKG}/.MainActivity`);
     await adb.shell('wm density 200');                   // the stock 320 draws everything oversized on this screen
-    await adb.shell('locksettings set-disabled true');   // no swipe screen: a press wakes straight into Muse
+    if (state.systemInstalled) await adb.shell('locksettings set-disabled true');   // no swipe screen: a press wakes straight into Muse
     await adb.shell('input keyevent KEYCODE_WAKEUP'); await adb.shell('wm dismiss-keyguard'); // the first start leaves the swipe screen up, over Muse
     await adb.shell(`am start -n ${PKG}/.MainActivity`);
     const version = (await adb.shell(`dumpsys package ${PKG}`)).match(/versionName=(\S+)/);
@@ -653,8 +690,9 @@ async function muse() {
     toast('Muse is set up. Pair it from your phone.');
     finish(true);
   } catch (error) {
+    await adb?.close();
     if (skipped) return;
-    log('ERR', error.message); $('m-note').textContent = 'Stopped: ' + blocked(error);
+    log('ERR', error.message); $('m-note').textContent = 'Stopped: ' + blocked(error) + ' Reload the page and choose Install Muse only to retry.';
     pill('bad', 'Stopped', 'Stopped'); face({ left: 'STOP', big: '!', word: 'Stopped', foot: 'SEE THE LOG' });
   }
 }

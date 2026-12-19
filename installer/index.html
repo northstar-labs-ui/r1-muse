@@ -42,9 +42,21 @@
       <ul class="facts">
         <li><b>About 15 minutes</b>Most of it is waiting while the system is written.</li>
         <li><b>A computer and a cable</b>The Chrome browser and a USB-C data cable. Nothing to install.</li>
-        <li><b>It erases the R1</b>The bootloader must be unlocked first. The page checks, and shows how.</li>
+        <li><b>Full install erases the R1</b>Installing CipherOS requires an unlocked bootloader. Muse-only setup keeps your data.</li>
       </ul>
+      <label class="switch ble-option">
+        <span><b>Stable BLE Patch</b>On iPhone? Turn this on!
+          <small>Keeps the R1’s Bluetooth Low Energy address fixed. Nearby scanners can recognize it over time.</small>
+        </span>
+        <input type="checkbox" id="ble-patch-switch"><i></i>
+      </label>
       <div class="row mid"><button class="go" id="begin">Get started</button><button class="ghost" data-go="recovery">Before you start</button></div>
+      <div class="panel muse-only">
+        <b>Already have CipherOS?</b>
+        <p>Wait for the CipherOS home screen, unlock the R1 and connect it over USB with USB debugging enabled. Choose the R1 in Chrome to install Muse and set it as your home screen. No flashing, firmware patches or data wipe.</p>
+        <button class="ghost" id="muse-only">Install Muse only</button>
+        <p class="note" id="muse-only-note" role="status"></p>
+      </div>
       <button class="rescue-button" data-go="rescue"><span aria-hidden="true">✚</span><span><b>Bricked? It’s not over!</b><small>Find recovery help for your R1 →</small></span></button>
       <h2 class="works-title">What works on the R1</h2>
       <ul class="works">
@@ -76,8 +88,8 @@
           <div class="row mid"><button class="go" id="connect">Connect R1</button></div>
           <div class="ask" id="on-android" hidden>
             <h3>Your R1 is running Android</h3>
-            <p>It is connected, but it is not in fastboot, which an install needs. Choose what you want to do.</p>
-            <div class="row"><button class="go" id="to-fastboot-now">Restart it into fastboot</button><button class="ghost" id="muse-now">Set up Muse only</button></div>
+            <p>Already have CipherOS? Set up Muse only to keep your data and skip flashing. Restart into fastboot only to reinstall Android.</p>
+            <div class="row"><button class="go" id="muse-now">Install Muse only</button><button class="ghost" id="to-fastboot-now">Restart into fastboot</button></div>
             <p class="hint">Restarting into fastboot changes nothing on the R1. Installing afterwards erases it.</p>
           </div>
           <p class="note" id="connect-note" role="status"></p>
@@ -311,7 +323,6 @@
       <div class="panel">
         <label class="switch"><span><b>Demo mode</b><small>Walk through every screen without a device. Nothing is written.</small></span><input type="checkbox" id="demo-switch"><i></i></label>
         <label class="switch"><span><b>Side button and scroll wheel mappings</b><small>Sets the side button to push-to-talk and the wheel to directional input.</small></span><input type="checkbox" id="patch-switch" checked><i></i></label>
-        <label class="switch"><span><b>Stable BLE address</b><small>Disables Bluetooth Low Energy address rotation. Nearby scanners can recognize the R1 over time.</small></span><input type="checkbox" id="ble-patch-switch"><i></i></label>
       </div>
       <div class="panel"><h2>Archive</h2><p class="mono" id="archive-facts"></p></div>
     </div>
