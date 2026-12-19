@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>R1-Muse: install Muse on Rabbit R1</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=muse-connect-2">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body data-page="home">
@@ -53,9 +53,18 @@
       <div class="row mid"><button class="go" id="begin">Get started</button><button class="ghost" data-go="recovery">Before you start</button></div>
       <div class="panel muse-only">
         <b>Already have CipherOS?</b>
-        <p>Wait for the CipherOS home screen, unlock the R1 and connect it over USB with USB debugging enabled. Choose the R1 in Chrome to install Muse and set it as your home screen. No flashing, firmware patches or data wipe.</p>
-        <button class="ghost" id="muse-only">Install Muse only</button>
-        <p class="note" id="muse-only-note" role="status"></p>
+        <p>Install Muse and set it as your home screen, even if setup stopped after flashing. No flashing, firmware patches or data wipe.</p>
+        <button class="ghost" id="muse-only" aria-haspopup="dialog" disabled>Install Muse only</button>
+        <p class="hint" id="muse-loading">Loading installer… If this stays visible, reload the page.</p>
+        <dialog id="muse-dialog" aria-labelledby="muse-dialog-title">
+          <h2 id="muse-dialog-title">Connect your R1 for Muse</h2>
+          <p>Start CipherOS, unlock the R1 and connect it with a USB data cable. Make sure USB debugging is on.</p>
+          <p class="note" id="muse-only-note" role="status"></p>
+          <div class="row mid">
+            <button class="go" id="muse-connect">Choose R1 and install</button>
+            <button class="ghost" id="muse-cancel">Cancel</button>
+          </div>
+        </dialog>
       </div>
       <button class="rescue-button" data-go="rescue"><span aria-hidden="true">✚</span><span><b>Bricked? It’s not over!</b><small>Find recovery help for your R1 →</small></span></button>
       <h2 class="works-title">What works on the R1</h2>
@@ -330,6 +339,6 @@
 </main>
 </div>
 <div class="toast" id="toast" hidden><i></i><span></span></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=muse-connect-2"></script>
 </body>
 </html>

@@ -119,7 +119,7 @@ $('begin').onclick = () => page('install', true);
 
 function show(step) {
   state.step = step;
-  $('muse-only').disabled = !navigator.usb || step !== 'connect' || state.demo;
+  $('muse-only').disabled = step !== 'connect' || state.demo;
   const index = ['connect', 'check', 'run', 'muse', 'done'].indexOf(step);
   const focused = document.activeElement.closest('[data-install-step]');
   for (const panel of $('stage').querySelectorAll('[data-install-step]')) panel.hidden = panel.dataset.installStep !== step;
@@ -225,28 +225,41 @@ $('catch').onclick = async () => {
   }
 };
 
-$('muse-only').onclick = async () => {
-  if (catching || !$('on-android').hidden || $('connect').disabled) {
+const museDialog = $('muse-dialog');
+let museAttempt;
+$('muse-only').onclick = () => {
+  if (catching || !$('on-android').hidden) {
     page('install', true);
     return;
   }
+  museAttempt = null;
+  $('muse-connect').disabled = false;
+  const supported = typeof navigator.usb?.requestDevice === 'function';
+  $('muse-connect').hidden = !supported;
+  $('muse-only-note').textContent = supported ? '' :
+    'USB access is unavailable. Open this installer in desktop Chrome over HTTPS, outside any in-app browser.';
+  museDialog.showModal();
+};
+$('muse-cancel').onclick = () => museDialog.close();
+$('muse-connect').onclick = async () => {
+  const attempt = museAttempt = Symbol();
   const note = $('muse-only-note');
-  note.textContent = '';
-  $('muse-only').disabled = $('connect').disabled = $('catch').disabled = true;
+  note.textContent = 'Choose your R1 in Chrome’s USB window to continue.';
+  $('muse-connect').disabled = true;
   try {
     const adb = await Adb.request();
+    if (!museDialog.open || attempt !== museAttempt) return await adb.close();
+    museDialog.close();
     const setup = muse(adb);
     page('install', true);
     await setup;
   } catch (error) {
+    if (attempt !== museAttempt) return;
     note.textContent = error.name === 'NotFoundError'
-      ? 'No device selected. Wait for the CipherOS home screen and check USB debugging, then try again.'
+      ? 'No device selected. Check the USB cable and USB debugging, then try again.'
       : blocked(error);
   } finally {
-    if (state.step === 'connect') {
-      $('muse-only').disabled = $('connect').disabled = false;
-      $('catch').disabled = !navigator.serial;
-    }
+    if (attempt === museAttempt) $('muse-connect').disabled = false;
   }
 };
 
@@ -699,4 +712,5 @@ async function muse(adb = null) {
 
 
 show('connect');
+$('muse-loading').hidden = true;
 page('home');
